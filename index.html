@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Worldover — Brand Supply Chain Platform</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <script type="text/babel">
+const { useState } = React;
+
+// ============================================================
+// WORLDOVER DESIGN SYSTEM
+// ============================================================
+const C = {
+  pageBg: "#F7F9FB", contentBg: "#FFFFFF", sidebarBg: "#15202E",
+  sidebarActive: "#2563EB", iconRailBg: "#111827",
+  border: "#E5E9EF", borderLight: "#EEF1F5",
+  accent: "#2563EB", accentLight: "#3B82F6", accentBg: "rgba(37,99,235,0.08)",
+  teal: "#0EA5A9",
+  green: "#16A34A", greenBg: "#ECFDF5", greenBorder: "#BBF7D0",
+  amber: "#E59700", amberBg: "#FFFBEB", amberBorder: "#FDE68A",
+  red: "#DC2626", redBg: "#FEF2F2", redBorder: "#FECACA",
+  blue: "#2563EB", blueBg: "#EFF6FF", blueBorder: "#BFDBFE",
+  tealStatus: "#0891B2", tealBg: "#ECFEFF", tealBorder: "#A5F3FC",
+  purple: "#7C3AED", purpleBg: "#F5F3FF", purpleBorder: "#DDD6FE",
+  textDark: "#1E293B", textMed: "#475569", textLight: "#94A3B8", textMuted: "#CBD5E1",
+  sidebarText: "#94A3B8", barTrack: "#E5E9EF",
+  insightBorder: "#7C3AED", insightBg: "#FAFAFF",
+  agentGreen: "#16A34A", agentGreenBg: "#DCFCE7",
+  warningBg: "#FFF5F5", warningBorder: "#FCA5A5",
+};
+
+const ST = {
+  "Available": { bg: C.greenBg, c: C.green, bd: C.greenBorder, d: false },
+  "Healthy": { bg: C.greenBg, c: C.green, bd: C.greenBorder, d: false },
+  "Synced": { bg: C.greenBg, c: C.green, bd: C.greenBorder, d: false },
+  "In Stock": { bg: C.greenBg, c: C.green, bd: C.greenBorder, d: false },
+  "Delivered": { bg: C.greenBg, c: "#15803D", bd: C.greenBorder, d: true },
+  "Low Stock": { bg: C.amberBg, c: C.amber, bd: C.amberBorder, d: false },
+  "Critical": { bg: C.redBg, c: C.red, bd: C.redBorder, d: false },
+  "Stockout": { bg: C.redBg, c: C.red, bd: C.redBorder, d: false },
+  "Urgent": { bg: C.redBg, c: C.red, bd: C.redBorder, d: false },
+  "In Production": { bg: C.blueBg, c: C.blue, bd: C.blueBorder, d: true },
+  "Dispatched": { bg: C.blueBg, c: C.blue, bd: C.blueBorder, d: true },
+  "Stock Ordered": { bg: C.blueBg, c: C.blue, bd: C.blueBorder, d: true },
+  "Request Made": { bg: "#F8FAFC", c: C.textMed, bd: C.border, d: false },
+  "Request Overdue": { bg: C.amberBg, c: "#D97706", bd: C.amberBorder, d: true },
+  "Awaiting Dispatch": { bg: C.amberBg, c: C.amber, bd: C.amberBorder, d: false },
+  "Stock Requested": { bg: C.tealBg, c: C.tealStatus, bd: C.tealBorder, d: true },
+};
+
+function Badge({ status }) {
+  const s = ST[status] || { bg: "#F8FAFC", c: C.textMed, bd: C.border, d: false };
+  return <span style={{ display: "inline-flex", alignItems: "center", gap: 5, background: s.bg, color: s.c, border: `1px solid ${s.bd}`, padding: "3px 10px", borderRadius: 20, fontSize: 12, fontWeight: 500, whiteSpace: "nowrap" }}>{s.d && <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.c }} />}{status}</span>;
+}
+function AgentBadge({ agent, color }) {
+  const bg = color === "green" ? C.agentGreenBg : C.blueBg;
+  const fg = color === "green" ? C.agentGreen : C.accent;
+  const bd = color === "green" ? "#86EFAC" : C.blueBorder;
+  return <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: bg, color: fg, border: `1px solid ${bd}`, padding: "2px 10px", borderRadius: 20, fontSize: 11, fontWeight: 600, whiteSpace: "nowrap" }}>✦ {agent}</span>;
+}
+function TypeBadge({ t }) { return <span style={{ background: "#F1F5F9", color: C.textMed, border: `1px solid ${C.borderLight}`, padding: "3px 10px", borderRadius: 6, fontSize: 12, fontWeight: 500 }}>{t}</span>; }
+function PBar({ value, max, unit }) {
+  const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0;
+  const col = pct > 60 ? C.green : pct > 25 ? C.amber : C.red;
+  return <div style={{ minWidth: 100 }}><div><span style={{ fontSize: 14, fontWeight: 600 }}>{value.toLocaleString()}</span><span style={{ fontSize: 12, color: C.textLight }}> /{max.toLocaleString()} {unit}</span></div><div style={{ width: "100%", height: 5, background: C.barTrack, borderRadius: 3, marginTop: 4 }}><div style={{ width: `${Math.max(pct, 2)}%`, height: "100%", borderRadius: 3, background: col }} /></div></div>;
+}
+function Dot({ status }) {
+  const m = { "Available": C.green, "In Stock": C.green, "Healthy": C.green, "Low Stock": C.amber, "Critical": C.red, "Stockout": C.red, "In Production": C.accent, "Delivered": C.green };
+  return <span style={{ width: 8, height: 8, borderRadius: "50%", background: m[status] || C.textLight, display: "inline-block" }} />;
+}
+function SegBar({ segs }) {
+  const t = segs.reduce((s, x) => s + x.v, 0);
+  return <div style={{ display: "flex", height: 8, borderRadius: 4, overflow: "hidden", width: "100%", gap: 2 }}>{segs.map((s, i) => <div key={i} style={{ flex: s.v / t, background: s.c }} />)}</div>;
+}
+function OBtn({ children, onClick, primary }) {
+  return <button onClick={onClick} style={{ display: "flex", alignItems: "center", gap: 6, background: primary ? C.accent : "#FFF", border: `1px solid ${primary ? C.accent : C.border}`, color: primary ? "#FFF" : C.textMed, padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: primary ? 600 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{children}</button>;
+}
+
+function InsightCard({ id, title, agent, ac, bullets, action, sev, proposed, onApprove, onDismiss, status }) {
+  const bc = sev === "warning" ? C.red : sev === "amber" ? C.amber : C.insightBorder;
+  const bg = status === "approved" ? C.greenBg : status === "executing" ? C.blueBg : sev === "warning" ? C.warningBg : sev === "amber" ? "#FFFDF5" : C.insightBg;
+  const borderCol = status === "approved" ? C.green : status === "executing" ? C.accent : bc;
+
+  return <div style={{ background: bg, border: `1px solid ${status === "approved" ? C.greenBorder : status === "executing" ? C.blueBorder : C.borderLight}`, borderLeft: `3px solid ${borderCol}`, borderRadius: "0 10px 10px 0", padding: "16px 20px", marginBottom: 10, transition: "all 0.3s ease" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 14 }}>✦</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: borderCol }}>{title}</span>
+        <AgentBadge agent={agent} color={ac || "green"} />
+        {status === "approved" && <span style={{ fontSize: 12, fontWeight: 600, color: C.green, background: C.greenBg, border: `1px solid ${C.greenBorder}`, padding: "2px 10px", borderRadius: 12 }}>✓ Approved</span>}
+        {status === "executing" && <span style={{ fontSize: 12, fontWeight: 600, color: C.accent, background: C.blueBg, border: `1px solid ${C.blueBorder}`, padding: "2px 10px", borderRadius: 12 }}>⟳ Executing...</span>}
+      </div>
+      {!status && <button style={{ display: "flex", alignItems: "center", gap: 5, background: "none", border: "none", color: C.textMed, fontSize: 13, cursor: "pointer", fontWeight: 500, whiteSpace: "nowrap" }}>🔍 Preview changes ›</button>}
+    </div>
+    <ul style={{ margin: 0, paddingLeft: 24, display: "flex", flexDirection: "column", gap: 3 }}>{bullets.map((b, i) => <li key={i} style={{ fontSize: 13, color: C.textMed, lineHeight: 1.5 }}>{b}</li>)}</ul>
+
+    {/* Proposed action section */}
+    {proposed && !status && (
+      <div style={{ marginTop: 14, background: "#FFF", border: `1px solid ${C.border}`, borderRadius: 10, padding: "14px 16px" }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: C.textLight, textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: 8 }}>Proposed Action</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: C.textDark, marginBottom: 4 }}>{proposed.title}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 12 }}>
+          {proposed.details.map((d, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0", borderBottom: i < proposed.details.length - 1 ? `1px solid ${C.borderLight}` : "none" }}>
+              <span style={{ color: C.textLight }}>{d.label}</span>
+              <span style={{ fontWeight: 600, color: C.textDark }}>{d.value}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+          <button onClick={() => onDismiss && onDismiss(id)} style={{ background: "#FFF", border: `1px solid ${C.border}`, color: C.textMed, padding: "8px 16px", borderRadius: 8, fontSize: 13, fontWeight: 500, cursor: "pointer" }}>Dismiss</button>
+          <button onClick={() => onApprove && onApprove(id)} style={{ background: bc === C.red ? C.red : C.accent, border: "none", color: "#FFF", padding: "8px 20px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+            ✓ Approve & {proposed.verb || "Execute"}
+          </button>
+        </div>
+      </div>
+    )}
+
+    {/* Approved confirmation */}
+    {status === "approved" && proposed && (
+      <div style={{ marginTop: 12, background: "rgba(22,163,74,0.06)", border: `1px solid ${C.greenBorder}`, borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ fontSize: 18 }}>✓</span>
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: C.green }}>{proposed.confirmation}</div>
+          <div style={{ fontSize: 12, color: C.textLight, marginTop: 2 }}>{proposed.next}</div>
+        </div>
+      </div>
+    )}
+
+    {/* Executing state */}
+    {status === "executing" && proposed && (
+      <div style={{ marginTop: 12, background: "rgba(37,99,235,0.06)", border: `1px solid ${C.blueBorder}`, borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ fontSize: 16 }}>⟳</span>
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: C.accent }}>Sending order to {proposed.details.find(d => d.label === "Manufacturer")?.value || "manufacturer"}...</div>
+          <div style={{ fontSize: 12, color: C.textLight, marginTop: 2 }}>This typically takes a few seconds. You'll receive a confirmation.</div>
+        </div>
+      </div>
+    )}
+  </div>;
+}
+
+function WarnCard({ id, title, bullets, action }) {
+  return <div style={{ background: C.warningBg, border: `1px solid ${C.warningBorder}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}><span style={{ fontSize: 13, fontWeight: 700, color: C.red }}>{id}</span><span style={{ color: C.red }}>•</span><span style={{ fontSize: 13, fontWeight: 600, color: C.red }}>{title}</span></div>
+    <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 3 }}>{bullets.map((b, i) => <li key={i} style={{ fontSize: 12, color: C.textMed, lineHeight: 1.5 }}>{b}</li>)}</ul>
+    {action && <button style={{ background: "none", border: "none", fontSize: 12, fontWeight: 600, color: C.accent, cursor: "pointer", padding: 0, marginTop: 8 }}>{action} ↗</button>}
+  </div>;
+}
+
+function ForecastChart() {
+  const data = [{ w:"W8",a:3900,f:3800 },{ w:"W9",a:4200,f:4100 },{ w:"W10",a:4500,f:4300 },{ w:"W11",a:4100,f:4400 },{ w:"W12",a:null,f:4800 },{ w:"W13",a:null,f:5200 },{ w:"W14",a:null,f:5600 },{ w:"W15",a:null,f:5100 }];
+  const mx=6200,W=440,H=110,pL=36,pB=22,pT=8,pR=8,cw=W-pL-pR,ch=H-pT-pB;
+  const pts=data.map((d,i)=>({x:pL+(i/(data.length-1))*cw,yA:d.a!==null?pT+ch-(d.a/mx)*ch:null,yF:pT+ch-(d.f/mx)*ch,l:d.w}));
+  const fL=pts.map(p=>`${p.x},${p.yF}`).join(" "),aL=pts.filter(p=>p.yA!==null).map(p=>`${p.x},${p.yA}`).join(" "),sX=pts[3].x;
+  return <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{display:"block"}}>
+    {[0,2000,4000,6000].map(v=>{const y=pT+ch-(v/mx)*ch;return <g key={v}><line x1={pL} y1={y} x2={W-pR} y2={y} stroke={C.borderLight} strokeWidth="1"/><text x={pL-5} y={y+3} textAnchor="end" fontSize="9" fill={C.textLight}>{(v/1000).toFixed(0)}k</text></g>})}
+    <rect x={sX} y={pT} width={W-pR-sX} height={ch} fill={C.accent} opacity="0.03"/>
+    <line x1={sX} y1={pT} x2={sX} y2={pT+ch} stroke={C.textLight} strokeWidth="1" strokeDasharray="4 3"/>
+    <polyline points={fL} fill="none" stroke={C.accent} strokeWidth="2" strokeDasharray="6 3" opacity="0.5"/>
+    <polyline points={aL} fill="none" stroke={C.accent} strokeWidth="2.5"/>
+    {pts.filter(p=>p.yA!==null).map((p,i)=><circle key={i} cx={p.x} cy={p.yA} r="3.5" fill="#FFF" stroke={C.accent} strokeWidth="2"/>)}
+    {pts.map((p,i)=><text key={i} x={p.x} y={H-3} textAnchor="middle" fontSize="9" fill={C.textLight}>{p.l}</text>)}
+    <text x={sX+6} y={pT+12} fontSize="9" fill={C.textLight} fontWeight="500">Forecast →</text>
+  </svg>;
+}
+
+// ============================================================
+// DATA
+// ============================================================
+// vel = units/day selling, d = days of stock left, lt = CM lead time in days, price = £ per unit, mfr = manufacturer
+const skus = [
+  { name:"Hydrating Serum 30ml",sku:"HYD-001",type:"Skincare",stk:2840,mx:5000,u:"units",vel:94,d:30,st:"Available",cm:"In Stock",lt:21,price:28,mfr:"BeautyLab Co." },
+  { name:"Gentle Cleanser 150ml",sku:"CLN-003",type:"Skincare",stk:180,mx:2000,u:"units",vel:67,d:3,st:"Critical",cm:"Urgent",lt:18,price:14,mfr:"BeautyLab Co." },
+  { name:"Night Moisturiser 50ml",sku:"MST-007",type:"Skincare",stk:920,mx:3000,u:"units",vel:45,d:20,st:"Low Stock",cm:"Awaiting Dispatch",lt:24,price:32,mfr:"CosmoPack Ltd." },
+  { name:"SPF 50 Sunscreen 40ml",sku:"SPF-012",type:"Sun Care",stk:3200,mx:5000,u:"units",vel:112,d:29,st:"Available",cm:"In Stock",lt:28,price:18,mfr:"BeautyLab Co." },
+  { name:"Vitamin C Serum 30ml",sku:"SRM-004",type:"Skincare",stk:45,mx:3000,u:"units",vel:78,d:1,st:"Stockout",cm:"Urgent",lt:21,price:34,mfr:"BeautyLab Co." },
+  { name:"Rose Toner 200ml",sku:"TNR-009",type:"Skincare",stk:1560,mx:3000,u:"units",vel:38,d:41,st:"Available",cm:"In Stock",lt:18,price:16,mfr:"CosmoPack Ltd." },
+  { name:"Clay Face Mask 75ml",sku:"MSK-015",type:"Skincare",stk:620,mx:2500,u:"units",vel:52,d:12,st:"Low Stock",cm:"In Production",lt:21,price:22,mfr:"CosmoPack Ltd." },
+  { name:"Eye Cream 15ml",sku:"EYE-002",type:"Skincare",stk:2100,mx:3000,u:"units",vel:29,d:72,st:"Available",cm:"In Stock",lt:24,price:38,mfr:"BeautyLab Co." },
+  { name:"Retinol Night Oil 20ml",sku:"RTN-018",type:"Skincare",stk:410,mx:1500,u:"units",vel:35,d:12,st:"Low Stock",cm:"Stock Ordered",lt:21,price:42,mfr:"BeautyLab Co." },
+  { name:"Lip Balm SPF15 10ml",sku:"LIP-022",type:"Lip Care",stk:5200,mx:8000,u:"units",vel:120,d:43,st:"Available",cm:"Delivered",lt:14,price:8,mfr:"CosmoPack Ltd." },
+];
+
+const cmOrd = [
+  { id:"CM-4521",item:"Gentle Cleanser 150ml",mfr:"BeautyLab Co.",type:"Skincare",ord:3000,mx:3000,u:"units",fr:"Restock",st:"In Production",eta:"Mar 4" },
+  { id:"CM-4518",item:"Clay Face Mask 75ml",mfr:"CosmoPack Ltd.",type:"Skincare",ord:2500,mx:2500,u:"units",fr:"Restock",st:"Dispatched",eta:"Feb 22" },
+  { id:"CM-4515",item:"SPF 50 Sunscreen 40ml",mfr:"BeautyLab Co.",type:"Sun Care",ord:5000,mx:5000,u:"units",fr:"PO-7012",st:"Delivered",eta:"Feb 18" },
+  { id:"CM-4510",item:"Vitamin C Serum 30ml",mfr:"BeautyLab Co.",type:"Skincare",ord:0,mx:5000,u:"units",fr:"Restock",st:"Request Made",eta:"Pending" },
+  { id:"CM-4508",item:"Rose Toner 200ml",mfr:"CosmoPack Ltd.",type:"Skincare",ord:1500,mx:3000,u:"units",fr:"PO-7048",st:"Stock Ordered",eta:"Mar 12" },
+  { id:"CM-4502",item:"Retinol Night Oil 20ml",mfr:"BeautyLab Co.",type:"Skincare",ord:1500,mx:1500,u:"units",fr:"PO-7048",st:"Request Overdue",eta:"Overdue" },
+];
+
+const integ = [
+  { name:"Shopify UK",type:"E-commerce",st:"Synced",sync:"2 mins ago",prods:48,rev:142800,orders:1243,gr:12.4 },
+  { name:"Shopify US",type:"E-commerce",st:"Synced",sync:"2 mins ago",prods:32,rev:89200,orders:876,gr:8.1 },
+  { name:"Amazon UK",type:"Marketplace",st:"Synced",sync:"15 mins ago",prods:24,rev:67400,orders:534,gr:-2.3 },
+  { name:"Wholesale",type:"B2B",st:"Synced",sync:"1 hr ago",prods:48,rev:234000,orders:47,gr:24.6 },
+  { name:"ShipBob",type:"3PL Fulfilment",st:"Synced",sync:"5 mins ago",prods:48,rev:null,orders:null,gr:null },
+  { name:"Huboo",type:"3PL Fulfilment",st:"Synced",sync:"12 mins ago",prods:32,rev:null,orders:null,gr:null },
+];
+
+const ins = [
+  { id:"ins-1",title:"Vitamin C Serum will stockout tomorrow — order now",agent:"Supply Chain Agent",ac:"green",sev:"warning",bullets:["Selling 78 units/day across all channels. Only 45 units left.","BeautyLab Co. lead time is 21 days — even if you order today, new stock won't arrive until 12 March.","You will lose an estimated £55,692 in revenue during the 20-day gap."],action:"Create CM order",
+    proposed:{title:"Create urgent CM order for Vitamin C Serum 30ml",verb:"Send Order",details:[{label:"Product",value:"Vitamin C Serum 30ml (SRM-004)"},{label:"Quantity",value:"5,000 units"},{label:"Manufacturer",value:"BeautyLab Co."},{label:"Production",value:"Expedited (14-day)"},{label:"Est. Delivery",value:"5 March 2026"},{label:"Stockout Gap",value:"13 days (reduced from 20)"},{label:"Revenue Saved",value:"£18,564 vs standard"}],confirmation:"Order CM-4523 sent to BeautyLab Co. for 5,000 units (expedited).",next:"BeautyLab Co. will confirm within 24 hours. ETA: 5 March 2026."}},
+  { id:"ins-2",title:"Gentle Cleanser: 3 days left, 18-day lead time — order deadline passed",agent:"Supply Chain Agent",ac:"green",sev:"warning",bullets:["Demand: 67 units/day. Stock: 180 units (3 days).","BeautyLab Co. lead time: 18 days. You needed to order 15 days ago to avoid a gap.","Projected stockout: Feb 22. New stock earliest arrival: Mar 9 (15-day gap = £14,070 lost revenue)."],action:"Bundle with CM-4521",
+    proposed:{title:"Bundle 3,000 units onto existing CM-4521 production run",verb:"Send Request",details:[{label:"Product",value:"Gentle Cleanser 150ml (CLN-003)"},{label:"Quantity",value:"3,000 units"},{label:"Add to Order",value:"CM-4521 (already in production)"},{label:"Manufacturer",value:"BeautyLab Co."},{label:"Lead Time",value:"13 days (vs 18 standalone)"},{label:"Est. Delivery",value:"4 March 2026"},{label:"Stockout Gap",value:"10 days (vs 15)"},{label:"Revenue Saved",value:"£4,690 vs separate order"}],confirmation:"Request sent to BeautyLab Co. to add 3,000 CLN-003 units to CM-4521.",next:"Manufacturer will confirm capacity within 4 hours. If rejected, a standalone order will be created automatically."}},
+  { id:"ins-3",title:"SPF Sunscreen: seasonal spike incoming — order by 1 March",agent:"Demand Agent",ac:"blue",sev:"amber",bullets:["Current demand: 112 units/day. Historical data shows 3x spike (336/day) from mid-March.","Current stock (3,200 units) runs out by 19 March at baseline, or 9 March at seasonal velocity.","BeautyLab Co. lead time: 28 days. To have stock for the March spike, you must order by 1 March."],action:"Create CM order",
+    proposed:{title:"Pre-order 10,000 units of SPF 50 Sunscreen for seasonal peak",verb:"Send Order",details:[{label:"Product",value:"SPF 50 Sunscreen 40ml (SPF-012)"},{label:"Quantity",value:"10,000 units"},{label:"Manufacturer",value:"BeautyLab Co."},{label:"Lead Time",value:"28 days (standard)"},{label:"Est. Delivery",value:"19 March 2026"},{label:"Peak Coverage",value:"~30 days at 336/day"},{label:"Order Value",value:"£180,000 (at £18/unit)"}],confirmation:"Order CM-4524 sent to BeautyLab Co. for 10,000 units.",next:"Standard 28-day production. Delivery expected 19 March — aligned with seasonal ramp."}},
+  { id:"ins-4",title:"Clay Face Mask: 12 days left, CM order in transit",agent:"Supply Chain Agent",ac:"green",sev:null,bullets:["Selling 52 units/day. Stock covers 12 more days (stockout: 3 March).","CM-4518 (2,500 units) dispatched from CosmoPack, ETA 22 February — arrives 9 days before stockout.","No action needed if delivery is on time. Buffer: 9 days."],action:"Track CM-4518",proposed:null},
+];
+
+const cardCats = [
+  {id:"all",l:"All cards",ic:"⊞"},{id:"channels",l:"Channels",ic:"🔗"},{id:"insights",l:"Insights",ic:"💡"},
+  {id:"warnings",l:"Warnings",ic:"⚠"},{id:"demand",l:"Demand Planning",ic:"📈"},{id:"inventory",l:"Inventory",ic:"📦"},
+  {id:"fulfilment",l:"Fulfilment / 3PL",ic:"🚚"},{id:"cm",l:"CM Orders",ic:"🏭"},{id:"commercial",l:"Commercial",ic:"💰"},
+];
+const dashCards = [
+  {id:"insights",name:"Supply Chain Insights",desc:"AI-driven suggestions to optimise your supply chain.",agents:["Supply Chain Agent","Demand Agent"],cat:"insights",on:true},
+  {id:"warnings",name:"Warnings",desc:"Active alerts: stockouts, overdue orders, risks.",agents:[],cat:"warnings",on:true},
+  {id:"stock-alerts",name:"Stock Alerts",desc:"Products approaching stockout with days remaining.",agents:[],cat:"inventory",on:true},
+  {id:"cm-orders",name:"Active CM Orders",desc:"Live overview of contract manufacturer orders.",agents:[],cat:"cm",on:true},
+  {id:"overview",name:"Overview Stats",desc:"Top-line metrics: SKUs, alerts, revenue.",agents:[],cat:"all",on:true},
+  {id:"demand-chart",name:"Demand Forecast",desc:"8-week demand forecast with actuals.",agents:["Demand Agent"],cat:"demand",on:false},
+  {id:"channel-rev",name:"Channel Revenue",desc:"Revenue across Shopify, Amazon, Wholesale.",agents:[],cat:"channels",on:false},
+  {id:"3pl-status",name:"3PL Warehouse Status",desc:"Capacity across ShipBob & Huboo.",agents:["Fulfilment Agent"],cat:"fulfilment",on:false},
+];
+
+const chatScript = [
+  {from:"willow",text:"Hi there! I can help populate your dashboard with whatever you need. What is your role and what goals do you want to achieve on your dashboard?"},
+  {from:"user",text:"I'm the brand ops lead. I need to avoid stockouts, track CM orders, and make sure our 3PL is running smoothly."},
+  {from:"willow",text:"Got it. Are you more focused on preventing stockouts and CM tracking, or do you also want demand forecasting visibility?"},
+  {from:"user",text:"Mostly stockouts and CM tracking. But also demand forecasts to plan ahead."},
+];
+
+// ============================================================
+// MAIN
+// ============================================================
+function App() {
+  const [tab, setTab] = useState("dashboard");
+  const [dashPhase, setDashPhase] = useState("empty");
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMsgs, setChatMsgs] = useState([]);
+  const [chatStep, setChatStep] = useState(0);
+  const [inputVal, setInputVal] = useState("");
+  const [scanSt, setScanSt] = useState(null);
+  const [enabled, setEnabled] = useState(() => dashCards.filter(c => c.on).map(c => c.id));
+  const [custCat, setCustCat] = useState("all");
+  const [showCust, setShowCust] = useState(false);
+  const [insightStatus, setInsightStatus] = useState({}); // {id: "approved"|"executing"|"dismissed"}
+
+  const tabs = [{id:"dashboard",l:"Dashboard"},{id:"products",l:"Products"},{id:"channels",l:"Channels & 3PL"},{id:"demand",l:"Demand Planning"},{id:"cm",l:"CM Orders"}];
+  const inS = skus.filter(s => s.st === "Available").length;
+  const loS = skus.filter(s => s.st === "Low Stock").length;
+  const crS = skus.filter(s => ["Critical","Stockout"].includes(s.st)).length;
+
+  function openChat() { setChatOpen(true); if (!chatMsgs.length) { setChatMsgs([chatScript[0]]); setChatStep(1); } }
+  function send() {
+    if (!inputVal.trim()) return;
+    setChatMsgs(p => [...p, { from: "user", text: inputVal }]);
+    setInputVal("");
+    const step = chatStep;
+    if (step < chatScript.length) setTimeout(() => { setChatMsgs(p => [...p, chatScript[step]]); setChatStep(s => s + 1); }, 1200);
+    if (step >= 3) {
+      setTimeout(() => setScanSt("scanning"), 1500);
+      setTimeout(() => setScanSt("populating"), 3000);
+      setTimeout(() => { setScanSt("done"); setChatMsgs(p => [...p, { from: "willow", text: "Thanks! Here are some dashboard cards I recommend for you:" }]); setEnabled(["insights","warnings","stock-alerts","cm-orders","demand-chart","overview"]); }, 4500);
+      setTimeout(() => setDashPhase("populated"), 5500);
+    }
+  }
+  function toggleCard(id) { setEnabled(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]); }
+  function approveInsight(id) {
+    setInsightStatus(p => ({ ...p, [id]: "executing" }));
+    setTimeout(() => setInsightStatus(p => ({ ...p, [id]: "approved" })), 2000);
+  }
+  function dismissInsight(id) { setInsightStatus(p => ({ ...p, [id]: "dismissed" })); }
+
+  const dashPopulated = dashPhase === "populated";
+
+  // Table row helper
+  const TH = ({ children }) => <th style={{ padding: "12px 12px", textAlign: "left", fontSize: 12, fontWeight: 500, color: C.textLight }}>{children}</th>;
+
+  return (
+    <div style={{ display: "flex", height: "100vh", background: C.pageBg, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", fontSize: 14, color: C.textDark, overflow: "hidden" }}>
+
+      {/* ICON RAIL */}
+      <div style={{ width: 48, background: C.iconRailBg, display: "flex", flexDirection: "column", alignItems: "center", paddingTop: 16, gap: 8, flexShrink: 0 }}>
+        <div style={{ width: 32, height: 32, borderRadius: 8, background: "linear-gradient(135deg, #3B82F6, #06B6D4)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}><span style={{ color: "#fff", fontWeight: 800, fontSize: 15 }}>W</span></div>
+        {["📋","🏠","👥","🛡️","🔗","📊","⚙️"].map((ic, i) => <div key={i} style={{ width: 36, height: 36, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", background: i === 4 ? C.sidebarActive : "transparent", cursor: "pointer", fontSize: 16 }}>{ic}</div>)}
+      </div>
+
+      {/* SIDEBAR */}
+      <div style={{ width: 200, background: C.sidebarBg, padding: "16px 0", display: "flex", flexDirection: "column", flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ padding: "4px 16px 20px" }}><div style={{ fontSize: 13, fontWeight: 700, color: "#FFF" }}>BIO-NOVATION</div><div style={{ fontSize: 11, color: C.sidebarText, marginTop: 2 }}>↔ Switch organisation</div></div>
+        {["🔍 Search","🏠 Home","🏢 My Organisations","📋 Regulations"].map((l, i) => <div key={i} style={{ padding: "9px 16px", color: C.sidebarText, fontSize: 13 }}>{l}</div>)}
+        <div style={{ padding: "20px 16px 8px", fontSize: 11, fontWeight: 600, color: C.textLight }}>Supply Chain</div>
+        {tabs.map((t, i) => (
+          <div key={t.id} onClick={() => setTab(t.id)} style={{ padding: "9px 16px", margin: "1px 8px", borderRadius: 8, background: tab === t.id ? C.sidebarActive : "transparent", color: tab === t.id ? "#FFF" : C.sidebarText, fontSize: 13, fontWeight: tab === t.id ? 600 : 400, cursor: "pointer" }}>
+            {["📊","📦","🔗","📈","🏭"][i]} {t.l}
+          </div>
+        ))}
+        <div style={{ marginTop: "auto", padding: "12px 16px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+          <div style={{ fontSize: 10, fontWeight: 600, color: C.textLight, textTransform: "uppercase", marginBottom: 8 }}>Connected</div>
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>{["Shopify","Amazon","ShipBob","Huboo"].map(s => <span key={s} style={{ background: "rgba(22,163,74,0.15)", color: "#4ADE80", fontSize: 10, fontWeight: 600, padding: "3px 8px", borderRadius: 4 }}>● {s}</span>)}</div>
+        </div>
+      </div>
+
+      {/* MAIN */}
+      <div style={{ flex: 1, overflow: "auto", position: "relative" }}>
+
+        {/* TOP BAR */}
+        <div style={{ background: C.contentBg, borderBottom: `1px solid ${C.border}`, padding: "12px 32px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ cursor: "pointer", color: C.textLight, fontSize: 18 }}>‹</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <span style={{ fontSize: 13, color: C.textMed }}>✕ CAPA</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><div style={{ width: 28, height: 28, borderRadius: "50%", background: "#A78BFA", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "#fff", fontWeight: 600 }}>W</div><span style={{ fontSize: 13, fontWeight: 500 }}>Willow</span></div>
+            <div style={{ width: 28, height: 28, borderRadius: "50%", background: C.accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "#fff", fontWeight: 700 }}>TW</div>
+          </div>
+        </div>
+
+        {/* HERO (only on dashboard tab) */}
+        {tab === "dashboard" && <>
+          <div style={{ background: "linear-gradient(135deg, #4338CA 0%, #6366F1 40%, #818CF8 70%, #A5B4FC 100%)", padding: "28px 32px", position: "relative", overflow: "hidden" }}>
+            <div style={{ position: "absolute", top: -30, right: -20, width: 200, height: 200, borderRadius: "50%", background: "rgba(255,255,255,0.06)" }} />
+            <div style={{ position: "absolute", bottom: -40, right: 80, width: 160, height: 160, borderRadius: "50%", background: "rgba(255,255,255,0.04)" }} />
+            <div style={{ position: "relative", textAlign: "center" }}><div style={{ fontSize: 22, fontWeight: 600, color: "#FFF" }}>Good afternoon, User</div><div style={{ fontSize: 14, color: "rgba(255,255,255,0.7)", marginTop: 4 }}>Thursday, 19 February 2026</div></div>
+          </div>
+          <div style={{ background: C.contentBg, padding: "12px 32px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${C.border}` }}>
+            <OBtn>⏱ This week ▾</OBtn>
+            <OBtn onClick={() => setShowCust(true)}>⊞ Customise your Dashboard</OBtn>
+          </div>
+        </>}
+
+        {/* PAGE HEADER (non-dashboard tabs) */}
+        {tab !== "dashboard" && (
+          <div style={{ background: C.contentBg, padding: "24px 32px 0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 8, background: C.accentBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 18 }}>{tab === "products" ? "📦" : tab === "channels" ? "🔗" : tab === "demand" ? "📈" : "🏭"}</span>
+                </div>
+                <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{tabs.find(t => t.id === tab)?.l}</h1>
+              </div>
+              {tab === "cm" && <OBtn primary>+ New CM Order</OBtn>}
+            </div>
+          </div>
+        )}
+
+        {/* CONTENT */}
+        <div style={{ padding: "24px 32px", background: C.contentBg, minHeight: "50vh", marginRight: chatOpen ? 340 : 0, transition: "margin-right 0.3s ease" }}>
+
+          {/* ====== DASHBOARD TAB ====== */}
+          {tab === "dashboard" && !dashPopulated && (
+            <div style={{ border: "2px dashed #CBD5E1", borderRadius: 16, padding: "60px 40px", textAlign: "center", background: "rgba(255,255,255,0.5)", marginTop: 20 }}>
+              <h2 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 8px" }}>No Dashboard cards yet</h2>
+              <p style={{ fontSize: 14, color: C.textMed, margin: "0 0 24px", maxWidth: 500, marginLeft: "auto", marginRight: "auto" }}>Get started by <strong>chatting with Willow</strong> to populate your dashboard according to your goals, or browsing our list of dashboard cards in '<strong>Customise your Dashboard</strong>'.</p>
+              <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+                <button onClick={openChat} style={{ display: "flex", alignItems: "center", gap: 8, background: "#FFF", border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 20px", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>
+                  <div style={{ width: 24, height: 24, borderRadius: "50%", background: "linear-gradient(135deg, #F59E0B, #EF4444, #8B5CF6)" }} />Chat with Willow
+                </button>
+                <button onClick={() => setShowCust(true)} style={{ display: "flex", alignItems: "center", gap: 8, background: "#FFF", border: `1px solid ${C.border}`, borderRadius: 10, padding: "10px 20px", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>⊞ Customise your Dashboard</button>
+              </div>
+            </div>
+          )}
+
+          {tab === "dashboard" && dashPopulated && <>
+            {enabled.includes("insights") && <div style={{ background: C.contentBg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 24px", marginBottom: 24 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}><h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Supply Chain Insights</h2><div style={{ display: "flex", alignItems: "center", gap: 6, color: C.amber }}><span style={{ fontSize: 18 }}>💡</span><span style={{ fontSize: 15, fontWeight: 700 }}>{ins.filter(x => insightStatus[x.id] !== "dismissed").length}</span></div></div>
+              {ins.filter(x => insightStatus[x.id] !== "dismissed").map((x, i) => <InsightCard key={x.id} {...x} status={insightStatus[x.id]} onApprove={approveInsight} onDismiss={dismissInsight} />)}
+            </div>}
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: 24 }}>
+              {enabled.includes("stock-alerts") && <div style={{ background: C.contentBg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "16px 20px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}><h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Stock Alerts</h3><OBtn>⏱ Today ▾</OBtn></div>
+                {skus.filter(s => s.d <= 14).sort((a, b) => a.d - b.d).map((r, i) => <div key={i} style={{ borderLeft: `3px solid ${r.d <= 3 ? C.red : C.amber}`, background: r.d <= 3 ? C.redBg : "#FFFDF5", borderRadius: "0 8px 8px 0", padding: "10px 12px", marginBottom: 8 }}><div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ fontSize: 12, color: C.textLight }}>Scheduled</span><Badge status={r.st} /></div><div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>{r.sku}</div><div style={{ fontSize: 12, color: C.textMed }}>{r.name}</div><div style={{ fontSize: 11, color: C.textLight, marginTop: 4 }}>{r.d}d · {r.vel}/day</div></div>)}
+              </div>}
+              {enabled.includes("cm-orders") && <div style={{ background: C.contentBg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "16px 20px" }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700, margin: "0 0 14px" }}>Active CM Orders</h3>
+                {cmOrd.filter(o => o.st !== "Delivered").map((o, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", marginBottom: 6, background: "#F8FAFC", borderRadius: 8, border: `1px solid ${C.borderLight}` }}><div><div style={{ fontSize: 12, fontWeight: 600 }}>📋 {o.id}</div><div style={{ fontSize: 12, color: C.textLight, marginTop: 2 }}>{o.item}</div></div><Badge status={o.st} /></div>)}
+              </div>}
+              {enabled.includes("warnings") && <div style={{ background: C.contentBg, border: `1px solid ${C.border}`, borderRadius: 12, padding: "16px 20px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}><h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>Warnings</h3><span style={{ color: C.red, fontWeight: 700 }}>⚠ 3</span></div>
+                <WarnCard id="SRM-004" title="Stockout tomorrow — order deadline missed" bullets={["78 units/day demand, 45 units left","CM lead time: 21 days. Revenue at risk: £55,692","Expedited 14-day production available"]} action="Create urgent CM order" />
+                <WarnCard id="CLN-003" title="Order deadline was 15 days ago" bullets={["67 units/day, 3 days stock left","18-day CM lead time = 15-day stockout gap","Bundle with CM-4521 to cut 5 days"]} action="Bundle with CM-4521" />
+                <WarnCard id="SPF-012" title="Order by 1 March for seasonal spike" bullets={["Demand will 3x to 336/day from mid-March","28-day lead time at BeautyLab Co.","Order 10,000 units by 1 March or miss peak"]} action="Create CM order" />
+              </div>}
+            </div>
+
+            {enabled.includes("overview") && <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: C.teal, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>OVERVIEW</div>
+              <div style={{ display: "flex", gap: 0, marginBottom: 16, alignItems: "baseline" }}>
+                <div style={{ paddingRight: 24, borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700 }}>{skus.length}</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Total SKUs</span></div>
+                <div style={{ padding: "0 24px", borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700, color: C.amber }}>{loS + crS}</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Stock Alerts</span></div>
+                <div style={{ padding: "0 24px", borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700, color: C.green }}>6</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Integrations</span></div>
+                <div style={{ paddingLeft: 24 }}><span style={{ fontSize: 32, fontWeight: 700, color: C.accent }}>£533k</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Revenue (30d)</span></div>
+              </div>
+              <SegBar segs={[{v:inS,c:C.green},{v:loS,c:C.amber},{v:crS,c:C.red}]} />
+            </div>}
+          </>}
+
+          {/* ====== PRODUCTS TAB ====== */}
+          {tab === "products" && <>
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: C.teal, textTransform: "uppercase", marginBottom: 12 }}>OVERVIEW</div>
+              <div style={{ display: "flex", marginBottom: 16, alignItems: "baseline" }}>
+                <div style={{ paddingRight: 24, borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700 }}>{skus.length}</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Total SKUs</span></div>
+                <div style={{ padding: "0 24px", borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700, color: C.amber }}>{loS+crS}</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Alerts</span></div>
+                <div style={{ paddingLeft: 24 }}><span style={{ fontSize: 32, fontWeight: 700, color: C.green }}>{inS}</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Healthy</span></div>
+              </div>
+              <SegBar segs={[{v:inS,c:C.green},{v:loS,c:C.amber},{v:crS,c:C.red}]} />
+              <div style={{ display: "flex", gap: 24, marginTop: 8 }}>{[["in stock",C.green,inS],["low stock",C.amber,loS],["critical",C.red,crS]].map(([l,c,v])=><span key={l} style={{ fontSize: 12, color: C.textLight, display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: c }} />{v} {l}</span>)}</div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+              <span style={{ fontSize: 13, color: C.textLight }}>Identified <span style={{ color: C.accent, fontWeight: 600 }}>{skus.length} products</span></span>
+              <div style={{ display: "flex", gap: 8 }}><OBtn>⇅ Sort</OBtn><OBtn>▽ Filter</OBtn><OBtn>◎ View</OBtn></div>
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr style={{ borderBottom: `1px solid ${C.border}` }}><th style={{ width: 32, padding: "12px 8px" }}><input type="checkbox" /></th><TH>Product</TH><TH>SKU</TH><TH>Type</TH><TH>Stock</TH><TH>Days Left</TH><TH>Status</TH><TH>CM Status</TH></tr></thead>
+              <tbody>{skus.map((r, i) => <tr key={i} style={{ borderBottom: `1px solid ${C.borderLight}`, cursor: "pointer" }} onMouseEnter={e=>e.currentTarget.style.background="#F8FAFC"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                <td style={{ padding: "14px 8px", textAlign: "center" }}><input type="checkbox" /></td>
+                <td style={{ padding: "14px 12px" }}><div style={{ display: "flex", alignItems: "center", gap: 10 }}><Dot status={r.st} /><span style={{ fontWeight: 500, fontSize: 13 }}>{r.name}</span></div></td>
+                <td style={{ padding: "14px 12px", fontSize: 13, color: C.textLight, fontFamily: "monospace" }}>{r.sku}</td>
+                <td style={{ padding: "14px 12px" }}><TypeBadge t={r.type} /></td>
+                <td style={{ padding: "14px 12px" }}><PBar value={r.stk} max={r.mx} unit={r.u} /></td>
+                <td style={{ padding: "14px 12px" }}><span style={{ fontSize: 13, fontWeight: 600, color: r.d <= 3 ? C.red : r.d <= 14 ? C.amber : C.textDark }}>{r.d}d</span></td>
+                <td style={{ padding: "14px 12px" }}><Badge status={r.st} /></td>
+                <td style={{ padding: "14px 12px" }}><Badge status={r.cm} /></td>
+              </tr>)}</tbody>
+            </table>
+          </>}
+
+          {/* ====== CHANNELS & 3PL TAB ====== */}
+          {tab === "channels" && <>
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: C.teal, textTransform: "uppercase", marginBottom: 12 }}>OVERVIEW</div>
+              <div style={{ display: "flex", marginBottom: 16, alignItems: "baseline" }}>
+                <div style={{ paddingRight: 24, borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700 }}>4</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Sales Channels</span></div>
+                <div style={{ padding: "0 24px", borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700, color: C.tealStatus }}>2</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>3PL Providers</span></div>
+                <div style={{ paddingLeft: 24 }}><span style={{ fontSize: 32, fontWeight: 700, color: C.green }}>6</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>All Connected</span></div>
+              </div>
+              <SegBar segs={[{v:4,c:C.accent},{v:2,c:C.tealStatus}]} />
+              <div style={{ display: "flex", gap: 24, marginTop: 8 }}><span style={{ fontSize: 12, color: C.textLight, display: "flex", alignItems: "center", gap: 6 }}><span style={{ width:8,height:8,borderRadius:"50%",background:C.accent }} />sales channels</span><span style={{ fontSize: 12, color: C.textLight, display: "flex", alignItems: "center", gap: 6 }}><span style={{ width:8,height:8,borderRadius:"50%",background:C.tealStatus }} />3PL fulfilment</span></div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+              <span style={{ fontSize: 13, color: C.textLight }}>Identified <span style={{ color: C.accent, fontWeight: 600 }}>{integ.length} integrations</span></span>
+              <div style={{ display: "flex", gap: 8 }}><OBtn>⟳ Sync All</OBtn><OBtn>+ Add Integration</OBtn></div>
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr style={{ borderBottom: `1px solid ${C.border}` }}><th style={{ width: 32, padding: "12px 8px" }}><input type="checkbox" /></th><TH>Integration</TH><TH>Type</TH><TH>Products</TH><TH>Revenue</TH><TH>Orders</TH><TH>Growth</TH><TH>Last Sync</TH><TH>Status</TH></tr></thead>
+              <tbody>{integ.map((ch, i) => <tr key={i} style={{ borderBottom: `1px solid ${C.borderLight}` }} onMouseEnter={e=>e.currentTarget.style.background="#F8FAFC"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                <td style={{ padding: "14px 8px", textAlign: "center" }}><input type="checkbox" /></td>
+                <td style={{ padding: "14px 12px" }}><div style={{ display: "flex", alignItems: "center", gap: 10 }}><Dot status="Available" /><span style={{ fontWeight: 500, fontSize: 13 }}>{ch.name}</span></div></td>
+                <td style={{ padding: "14px 12px" }}><TypeBadge t={ch.type} /></td>
+                <td style={{ padding: "14px 12px", fontSize: 13 }}>{ch.prods} SKUs</td>
+                <td style={{ padding: "14px 12px", fontSize: 14, fontWeight: 600 }}>{ch.rev ? `£${(ch.rev/1000).toFixed(1)}k` : "—"}</td>
+                <td style={{ padding: "14px 12px", fontSize: 13 }}>{ch.orders ? ch.orders.toLocaleString() : "—"}</td>
+                <td style={{ padding: "14px 12px" }}>{ch.gr !== null ? <span style={{ fontSize: 13, fontWeight: 600, color: ch.gr >= 0 ? C.green : C.red }}>{ch.gr >= 0 ? "↑" : "↓"} {Math.abs(ch.gr)}%</span> : <span style={{ color: C.textLight }}>—</span>}</td>
+                <td style={{ padding: "14px 12px", fontSize: 12, color: C.textLight }}>{ch.sync}</td>
+                <td style={{ padding: "14px 12px" }}><Badge status={ch.st} /></td>
+              </tr>)}</tbody>
+            </table>
+          </>}
+
+          {/* ====== DEMAND PLANNING TAB ====== */}
+          {tab === "demand" && <>
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: C.teal, textTransform: "uppercase", marginBottom: 12 }}>OVERVIEW</div>
+              <div style={{ display: "flex", marginBottom: 16, alignItems: "baseline" }}>
+                <div style={{ paddingRight: 24, borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700, color: C.red }}>3</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Order Now</span></div>
+                <div style={{ padding: "0 24px", borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700, color: C.amber }}>2</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Order This Week</span></div>
+                <div style={{ padding: "0 24px", borderRight: `1px solid ${C.border}` }}><span style={{ fontSize: 32, fontWeight: 700, color: C.green }}>5</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>On Track</span></div>
+                <div style={{ paddingLeft: 24 }}><span style={{ fontSize: 32, fontWeight: 700, color: C.red }}>£72k</span><span style={{ fontSize: 14, color: C.textLight, marginLeft: 8 }}>Revenue at Risk</span></div>
+              </div>
+            </div>
+
+            {/* Key insight cards */}
+            <InsightCard id="ins-1" title="Vitamin C Serum: stockout tomorrow — order now" agent="Supply Chain Agent" ac="green" sev="warning" bullets={["Demand: 78 units/day (£2,652/day revenue). Only 45 units remain.","BeautyLab Co. lead time: 21 days. Even ordering today = 20-day stockout gap.","Revenue at risk: £55,692. Expedited 14-day production cuts gap to 13 days (£34,476 at risk)."]} action="Create urgent CM order" proposed={ins[0].proposed} status={insightStatus["ins-1"]} onApprove={approveInsight} onDismiss={dismissInsight} />
+            <InsightCard id="ins-3" title="SPF Sunscreen: order by 1 March or miss seasonal peak" agent="Demand Agent" ac="blue" sev="amber" bullets={["Current: 112 units/day. Seasonal forecast: 336 units/day from mid-March (3x).","Stock (3,200) covers 29 days at baseline but only 10 days at peak velocity.","BeautyLab lead time: 28 days. Last order date to avoid stockout: 1 March (10 days away)."]} action="Create CM order" proposed={ins[2].proposed} status={insightStatus["ins-3"]} onApprove={approveInsight} onDismiss={dismissInsight} />
+
+            {/* Demand vs Stock Timeline Chart */}
+            <div style={{ border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 24px", marginTop: 16, marginBottom: 24 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>Stock Runway vs CM Lead Time</span>
+                <div style={{ display: "flex", gap: 16, fontSize: 12, color: C.textLight }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 12, height: 8, background: C.accent, borderRadius: 2, display: "inline-block" }} /> Stock Remaining</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 12, height: 8, background: C.red, borderRadius: 2, display: "inline-block", opacity: 0.3 }} /> Stockout Gap</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 12, height: 3, background: C.amber, borderRadius: 1, display: "inline-block" }} /> CM Lead Time</span>
+                </div>
+              </div>
+              {/* Mini timeline bars per SKU */}
+              {skus.filter(s => s.d <= 45).sort((a, b) => a.d - b.d).map((r, i) => {
+                const orderBy = Math.max(r.d - r.lt, 0);
+                const gap = Math.max(r.lt - r.d, 0);
+                const maxDays = 50;
+                const overdue = orderBy <= 0 && r.d <= r.lt;
+                const revAtRisk = gap * r.vel * r.price;
+                return (
+                  <div key={i} style={{ marginBottom: 16 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <Dot status={r.st} />
+                        <span style={{ fontSize: 13, fontWeight: 600 }}>{r.name}</span>
+                        <span style={{ fontSize: 11, color: C.textLight, fontFamily: "monospace" }}>{r.sku}</span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                        {overdue ? (
+                          <span style={{ fontSize: 12, fontWeight: 700, color: C.red, background: C.redBg, padding: "2px 10px", borderRadius: 12, border: `1px solid ${C.redBorder}` }}>⚠ Order overdue · £{(revAtRisk/1000).toFixed(0)}k at risk</span>
+                        ) : orderBy <= 7 ? (
+                          <span style={{ fontSize: 12, fontWeight: 700, color: C.amber, background: C.amberBg, padding: "2px 10px", borderRadius: 12, border: `1px solid ${C.amberBorder}` }}>Order in {orderBy}d</span>
+                        ) : (
+                          <span style={{ fontSize: 12, fontWeight: 500, color: C.green }}>Order by day {orderBy}</span>
+                        )}
+                        <span style={{ fontSize: 11, color: C.textLight }}>{r.vel}/day · £{r.price} · {r.lt}d lead</span>
+                      </div>
+                    </div>
+                    {/* Timeline bar */}
+                    <div style={{ position: "relative", height: 24, background: "#F8FAFC", borderRadius: 6, overflow: "hidden", border: `1px solid ${C.borderLight}` }}>
+                      {/* Stock remaining bar */}
+                      <div style={{ position: "absolute", left: 0, top: 0, height: "100%", width: `${(Math.min(r.d, maxDays) / maxDays) * 100}%`, background: r.d <= 3 ? C.red : r.d <= 14 ? C.amber : C.accent, opacity: 0.7, borderRadius: "6px 0 0 6px" }} />
+                      {/* Stockout gap (red zone) */}
+                      {gap > 0 && <div style={{ position: "absolute", left: `${(Math.min(r.d, maxDays) / maxDays) * 100}%`, top: 0, height: "100%", width: `${(Math.min(gap, maxDays - r.d) / maxDays) * 100}%`, background: C.red, opacity: 0.15 }} />}
+                      {/* CM lead time marker line */}
+                      <div style={{ position: "absolute", left: 0, top: "50%", transform: "translateY(-50%)", height: 3, width: `${(Math.min(r.lt, maxDays) / maxDays) * 100}%`, background: C.amber, borderRadius: 2, opacity: 0.8 }} />
+                      {/* Lead time end marker */}
+                      <div style={{ position: "absolute", left: `${(Math.min(r.lt, maxDays) / maxDays) * 100}%`, top: 2, bottom: 2, width: 2, background: C.amber, borderRadius: 1 }} />
+                      {/* Day labels */}
+                      <div style={{ position: "absolute", left: 4, top: "50%", transform: "translateY(-50%)", fontSize: 10, fontWeight: 600, color: "#FFF", textShadow: "0 1px 2px rgba(0,0,0,0.3)" }}>{r.d}d stock</div>
+                      {gap > 0 && <div style={{ position: "absolute", left: `${((r.d + gap/2) / maxDays) * 100}%`, top: "50%", transform: "translate(-50%, -50%)", fontSize: 10, fontWeight: 600, color: C.red }}>{gap}d gap</div>}
+                    </div>
+                    {/* Day scale */}
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 2 }}>
+                      <span style={{ fontSize: 9, color: C.textMuted }}>Today</span>
+                      <span style={{ fontSize: 9, color: C.textMuted }}>50 days</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Table with new columns */}
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+              <span style={{ fontSize: 13, color: C.textLight }}>Identified <span style={{ color: C.accent, fontWeight: 600 }}>{skus.filter(s=>s.d<=45).length} SKUs to plan</span></span>
+              <div style={{ display: "flex", gap: 8 }}><OBtn>⇅ Sort</OBtn><OBtn>▽ Filter</OBtn></div>
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr style={{ borderBottom: `1px solid ${C.border}` }}><th style={{ width: 32, padding: "12px 8px" }}><input type="checkbox" /></th><TH>Product</TH><TH>Demand</TH><TH>Stock Left</TH><TH>CM Lead Time</TH><TH>Order By</TH><TH>Revenue at Risk</TH><TH>Action</TH></tr></thead>
+              <tbody>{skus.filter(s=>s.d<=45).sort((a,b)=>a.d-b.d).map((r,i) => {
+                const orderBy = Math.max(r.d - r.lt, 0);
+                const gap = Math.max(r.lt - r.d, 0);
+                const revAtRisk = gap * r.vel * r.price;
+                const overdue = orderBy <= 0 && r.d <= r.lt;
+                return <tr key={i} style={{ borderBottom: `1px solid ${C.borderLight}`, background: overdue ? "rgba(254,242,242,0.5)" : "transparent" }} onMouseEnter={e=>e.currentTarget.style.background=overdue?"rgba(254,226,226,0.5)":"#F8FAFC"} onMouseLeave={e=>e.currentTarget.style.background=overdue?"rgba(254,242,242,0.5)":"transparent"}>
+                <td style={{ padding: "14px 8px", textAlign: "center" }}><input type="checkbox" /></td>
+                <td style={{ padding: "14px 12px" }}><div style={{ display: "flex", alignItems: "center", gap: 10 }}><Dot status={r.st} /><div><span style={{ fontWeight: 500, fontSize: 13, display: "block" }}>{r.name}</span><span style={{ fontSize: 11, color: C.textLight, fontFamily: "monospace" }}>{r.sku} · {r.mfr}</span></div></div></td>
+                <td style={{ padding: "14px 12px" }}><div><span style={{ fontSize: 14, fontWeight: 600 }}>{r.vel}</span><span style={{ fontSize: 12, color: C.textLight }}> /day</span></div><div style={{ fontSize: 11, color: C.textLight }}>£{(r.vel * r.price).toLocaleString()}/day</div></td>
+                <td style={{ padding: "14px 12px" }}><div><span style={{ fontSize: 14, fontWeight: 700, color: r.d <= 3 ? C.red : r.d <= 14 ? C.amber : C.textDark }}>{r.d} days</span></div><div style={{ fontSize: 11, color: C.textLight }}>{r.stk.toLocaleString()} units</div></td>
+                <td style={{ padding: "14px 12px" }}><span style={{ fontSize: 13, fontWeight: 500 }}>{r.lt} days</span><div style={{ fontSize: 11, color: C.textLight }}>{r.mfr}</div></td>
+                <td style={{ padding: "14px 12px" }}>{overdue ? <span style={{ fontSize: 13, fontWeight: 700, color: C.red }}>⚠ Overdue</span> : <span style={{ fontSize: 13, fontWeight: 600, color: orderBy <= 7 ? C.amber : C.green }}>{orderBy === 0 ? "Today" : `${orderBy} days`}</span>}</td>
+                <td style={{ padding: "14px 12px" }}>{revAtRisk > 0 ? <span style={{ fontSize: 13, fontWeight: 700, color: C.red }}>£{(revAtRisk/1000).toFixed(1)}k</span> : <span style={{ fontSize: 13, color: C.green }}>—</span>}</td>
+                <td style={{ padding: "14px 12px" }}>{(overdue || orderBy <= 7) && <button style={{ background: overdue ? C.red : C.accent, color: "#fff", border: "none", borderRadius: 6, padding: "6px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>{overdue ? "⚡ Urgent Order" : "Order from CM"}</button>}</td>
+              </tr>})}</tbody>
+            </table>
+          </>}
+
+          {/* ====== CM ORDERS TAB ====== */}
+          {tab === "cm" && <>
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: C.teal, textTransform: "uppercase", marginBottom: 12 }}>OVERVIEW</div>
+              <div style={{ display: "flex", marginBottom: 16, alignItems: "baseline" }}>
+                {[{v:2,c:C.textLight,l:"Requests Made",dc:C.textLight},{v:1,c:C.amber,l:"Overdue",dc:C.amber},{v:2,c:C.accent,l:"In Production",dc:C.accent},{v:1,c:C.green,l:"Delivered",dc:C.green}].map((s,i) => (
+                  <div key={i} style={{ padding: i===0?"0 24px 0 0":"0 24px", borderRight: i<3?`1px solid ${C.border}`:"none" }}><span style={{ fontSize:12,color:s.dc }}>● </span><span style={{ fontSize:32,fontWeight:700,color:s.c }}>{s.v}</span><span style={{ fontSize:14,color:C.textLight,marginLeft:8 }}>{s.l}</span></div>
+                ))}
+              </div>
+              <SegBar segs={[{v:2,c:C.textLight},{v:1,c:C.amber},{v:2,c:C.accent},{v:1,c:C.green}]} />
+            </div>
+            <InsightCard id="ins-2" title="Bundle CLN-003 with CM-4521 — saves 5 days off 18-day lead time" agent="Supply Chain Agent" ac="green" sev="amber" bullets={["Gentle Cleanser order deadline was 15 days ago. Every day without stock = £938 lost revenue.","BeautyLab Co. already has an active run (CM-4521). Adding 3,000 units reduces lead from 18→13 days.","This cuts the stockout gap from 15 days (£14,070) to 10 days (£9,380)."]} action="Bundle with CM-4521" proposed={ins[1].proposed} status={insightStatus["ins-2"]} onApprove={approveInsight} onDismiss={dismissInsight} />
+            <div style={{ display: "flex", justifyContent: "space-between", margin: "16px 0" }}>
+              <span style={{ fontSize: 13, color: C.textLight }}>Identified <span style={{ color: C.accent, fontWeight: 600 }}>{cmOrd.length} orders</span></span>
+              <div style={{ display: "flex", gap: 8 }}><OBtn>⇅ Sort</OBtn><OBtn>▽ Filter</OBtn><OBtn>◎ View</OBtn></div>
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr style={{ borderBottom: `1px solid ${C.border}` }}><th style={{ width: 32, padding: "12px 8px" }}><input type="checkbox" /></th><TH>Order ID</TH><TH>Product</TH><TH>Manufacturer</TH><TH>Type</TH><TH>Units</TH><TH>For</TH><TH>Status</TH></tr></thead>
+              <tbody>{cmOrd.map((o,i) => <tr key={i} style={{ borderBottom: `1px solid ${C.borderLight}`, cursor: "pointer" }} onMouseEnter={e=>e.currentTarget.style.background="#F8FAFC"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                <td style={{ padding: "14px 8px", textAlign: "center" }}><input type="checkbox" /></td>
+                <td style={{ padding: "14px 12px" }}><span style={{ fontWeight: 600, fontSize: 13 }}>📋 {o.id}</span></td>
+                <td style={{ padding: "14px 12px", fontSize: 13, fontWeight: 500 }}>{o.item}</td>
+                <td style={{ padding: "14px 12px", fontSize: 12, color: C.textLight }}>{o.mfr}</td>
+                <td style={{ padding: "14px 12px" }}><TypeBadge t={o.type} /></td>
+                <td style={{ padding: "14px 12px" }}><PBar value={o.ord} max={o.mx} unit={o.u} /></td>
+                <td style={{ padding: "14px 12px", fontSize: 12, color: C.textMed }}>📋 {o.fr}</td>
+                <td style={{ padding: "14px 12px" }}><Badge status={o.st} /></td>
+              </tr>)}</tbody>
+            </table>
+          </>}
+        </div>
+
+        {/* ===== CHAT WITH WILLOW ===== */}
+        {chatOpen && <div style={{ position: "fixed", top: 50, right: 16, width: 320, bottom: 16, background: "#FFF", borderRadius: 16, border: `1px solid ${C.border}`, boxShadow: "0 8px 32px rgba(0,0,0,0.12)", display: "flex", flexDirection: "column", zIndex: 100 }}>
+          <div style={{ textAlign: "center", padding: "6px 0 0" }}><div style={{ width: 32, height: 4, borderRadius: 2, background: C.textMuted, margin: "0 auto" }} /></div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 16px", borderBottom: `1px solid ${C.borderLight}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><button onClick={() => setChatOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: C.textLight, fontSize: 16, padding: 0 }}>←</button><div style={{ width: 28, height: 28, borderRadius: "50%", background: "linear-gradient(135deg, #F59E0B, #EF4444, #8B5CF6)" }} /><span style={{ fontSize: 14, fontWeight: 600 }}>Chat with Willow</span></div>
+            <button onClick={() => setChatOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: C.textLight, fontSize: 18 }}>×</button>
+          </div>
+          <div style={{ flex: 1, overflow: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+            {chatMsgs.map((m, i) => <div key={i} style={{ display: "flex", gap: 8, alignItems: m.from === "user" ? "flex-end" : "flex-start", flexDirection: m.from === "user" ? "row-reverse" : "row" }}>
+              {m.from === "willow" && <div style={{ width: 24, height: 24, borderRadius: "50%", background: "linear-gradient(135deg, #F59E0B, #EF4444, #8B5CF6)", flexShrink: 0 }} />}
+              {m.from === "user" && <div style={{ width: 24, height: 24, borderRadius: "50%", background: C.accent, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, color: "#fff", fontWeight: 700 }}>TW</div>}
+              <div style={{ background: m.from === "willow" ? "#1E293B" : "#FFF", color: m.from === "willow" ? "#FFF" : C.textDark, border: m.from === "user" ? `1px solid ${C.border}` : "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, lineHeight: 1.5, maxWidth: "80%" }}>{m.text}</div>
+            </div>)}
+            {scanSt && <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}><span style={{ color: C.green }}>✓</span><span style={{ color: C.green }}>Scanned relevant dashboard cards.</span></div>
+              {scanSt === "populating" && <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}><span style={{ color: C.accent }}>⟳</span><span style={{ color: C.accent }}>Populating your dashboard...</span></div>}
+              {scanSt === "done" && <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}><span style={{ color: C.green }}>✓</span><span style={{ color: C.green }}>Populated your dashboard.</span></div>}
+            </div>}
+          </div>
+          <div style={{ padding: "12px 16px", borderTop: `1px solid ${C.borderLight}` }}>
+            <div style={{ display: "flex", alignItems: "center", border: `1px solid ${C.border}`, borderRadius: 12, padding: "8px 12px" }}>
+              <input value={inputVal} onChange={e => setInputVal(e.target.value)} onKeyDown={e => e.key === "Enter" && send()} placeholder="Chat with Willow..." style={{ flex: 1, border: "none", outline: "none", fontSize: 13, background: "transparent" }} />
+              <button onClick={send} style={{ width: 28, height: 28, borderRadius: "50%", background: inputVal.trim() ? C.accent : C.borderLight, border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>→</button>
+            </div>
+          </div>
+        </div>}
+
+        {/* ===== CUSTOMISE DASHBOARD ===== */}
+        {showCust && <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: "55%", minWidth: 600, background: "#FFF", boxShadow: "-8px 0 32px rgba(0,0,0,0.12)", zIndex: 200, display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 24px", borderBottom: `1px solid ${C.border}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span style={{ fontSize: 18 }}>⊞</span><h2 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Customise your Dashboard</h2></div>
+            <button onClick={() => { setShowCust(false); if (enabled.length > 0) setDashPhase("populated"); }} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: C.textLight }}>×</button>
+          </div>
+          <div style={{ display: "flex", gap: 0, borderBottom: `1px solid ${C.border}`, padding: "0 24px" }}>
+            {["Chat with Willow","Dashboard Cards"].map((t,i) => <button key={t} onClick={() => { if (i === 0) { setShowCust(false); openChat(); } }} style={{ background: "none", border: "none", padding: "12px 20px", fontSize: 14, fontWeight: i === 1 ? 600 : 400, color: i === 1 ? C.accent : C.textLight, borderBottom: i === 1 ? `2px solid ${C.accent}` : "2px solid transparent", cursor: "pointer" }}>{t}</button>)}
+          </div>
+          <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+            <div style={{ width: 220, borderRight: `1px solid ${C.border}`, padding: "16px 0", overflow: "auto" }}>
+              {cardCats.map(cat => <div key={cat.id} onClick={() => setCustCat(cat.id)} style={{ padding: "10px 20px", fontSize: 13, cursor: "pointer", fontWeight: custCat === cat.id ? 600 : 400, color: custCat === cat.id ? C.accent : C.textMed, background: custCat === cat.id ? C.accentBg : "transparent", display: "flex", alignItems: "center", gap: 8 }}>{cat.ic} {cat.l}</div>)}
+              <div style={{ padding: "16px 20px", borderTop: `1px solid ${C.border}`, marginTop: 8 }}><button style={{ background: "none", border: "none", color: C.textLight, fontSize: 13, cursor: "pointer" }}>+ Create template</button></div>
+            </div>
+            <div style={{ flex: 1, padding: "20px 24px", overflow: "auto" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                {dashCards.filter(c => custCat === "all" || c.cat === custCat).map(card => {
+                  const on = enabled.includes(card.id);
+                  return <div key={card.id} onClick={() => toggleCard(card.id)} style={{ border: `1px solid ${on ? C.accent : C.border}`, borderRadius: 12, padding: "16px 18px", cursor: "pointer", background: on ? C.accentBg : "#FFF" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
+                      <h4 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{card.name}</h4>
+                      <div style={{ width: 22, height: 22, borderRadius: 6, border: `2px solid ${on ? C.accent : C.border}`, background: on ? C.accent : "#FFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{on && <span style={{ color: "#FFF", fontSize: 14 }}>✓</span>}</div>
+                    </div>
+                    <p style={{ fontSize: 12, color: C.textLight, margin: "0 0 8px", lineHeight: 1.4 }}>{card.desc}</p>
+                    {card.agents.length > 0 && <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>{card.agents.map(a => <AgentBadge key={a} agent={a} color={a.includes("Supply") ? "green" : "blue"} />)}</div>}
+                    <div style={{ marginTop: 10, background: "#F8FAFC", borderRadius: 8, padding: "10px 12px", border: `1px solid ${C.borderLight}` }}><div style={{ width: "60%", height: 6, background: C.barTrack, borderRadius: 3, marginBottom: 6 }} /><div style={{ width: "80%", height: 6, background: C.barTrack, borderRadius: 3, marginBottom: 6 }} /><div style={{ width: "45%", height: 6, background: C.barTrack, borderRadius: 3 }} /></div>
+                  </div>;
+                })}
+              </div>
+            </div>
+          </div>
+          <div style={{ padding: "16px 24px", borderTop: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: 13, color: C.accent, fontWeight: 500 }}>{enabled.length} cards selected</span>
+            <button onClick={() => { setShowCust(false); setDashPhase("populated"); }} style={{ background: C.accent, color: "#FFF", border: "none", padding: "10px 24px", borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Update Dashboard</button>
+          </div>
+        </div>}
+      </div>
+    </div>
+  );
+}
+
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
